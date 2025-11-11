@@ -1,0 +1,155 @@
+from statistics import median
+
+import pandas as pd
+import  matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
+
+from sklearn.preprocessing import OneHotEncoder, LabelEncoder, MinMaxScaler
+from sklearn.model_selection import train_test_split, GridSearchCV
+
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, make_scorer
+from sklearn.metrics import r2_score, mean_absolute_error
+from sklearn.neighbors import KNeighborsRegressor
+df = pd.read_csv('possum.csv')
+pd.set_option('display.max_columns', None)   # показывать все столбцы
+pd.set_option('display.width', None)         # не ограничивать ширину вывода
+
+df.dropna(inplace=True)
+print(df.select_dtypes(include=[object]))
+
+#Предподготовка
+label_encoding = LabelEncoder()
+
+df['sex'] = label_encoding.fit_transform(df['sex'])
+df.drop(columns=['case','site','Pop'], inplace=True)
+print(df)
+
+corr_matrix = df.corr(numeric_only=True).abs()
+print(corr_matrix)
+
+sns.heatmap(corr_matrix, annot=True, cmap='coolwarm', fmt=".2f")
+plt.title("Матрица корреляций признаков")
+plt.show()
+
+# Чтобы не дублировать пары (i,j) и (j,i), обнуляем нижний треугольник
+upper_tri = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(bool))
+# Находим признаки, у которых есть высокая корреляция
+feature_to_remove = [
+    column for column in upper_tri.columns if any(upper_tri[column] > 0.9)
+]
+print("Найдено сильно коррелирующих признаков:", feature_to_remove)
+
+df.drop(columns=feature_to_remove, inplace=True)
+
+X = df.drop(columns=['age']).values
+y = df['age'].values
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, shuffle=True, test_size=0.2, random_state=44)
+
+#Обучение модели
+# Шаг 1. создание модели
+model_knn = KNeighborsRegressor(n_neighbors=3)
+
+# Шаг 2. обучение модели
+model_knn.fit(X_train, y_train)
+
+# Шаг 3. Предсказание на тестовых данных
+y_pred = model_knn.predict(X_test)
+
+#Метрики
+pred_train = model_knn.predict(X_train)
+pred_test = model_knn.predict(X_test)
+
+
+MSE_train = mean_squared_error(y_train, pred_train)
+RMSE_train = np.sqrt(MSE_train)
+R2_train = r2_score(y_train, pred_train)
+MAE_train = mean_absolute_error(y_train, pred_train)
+
+MSE_test = mean_squared_error(y_test, pred_test)
+RMSE_test = np.sqrt(MSE_test)
+R2_test = r2_score(y_test, pred_test)
+MAE_test = mean_absolute_error(y_test, pred_test)
+
+print(f'MSE на обучении {MSE_train:.2f}')
+print(f'MSE на тесте {MSE_test:.2f}', end='\n\n')
+
+print(f'RMSE на обучении {RMSE_train:.2f}')
+print(f'RMSE на тесте {RMSE_test:.2f}', end='\n\n')
+
+print(f'R2 на обучении {R2_train:.2f}')
+print(f'R2 на тесте {R2_test:.2f}', end='\n\n')
+
+print(f'MAE на обучении {MAE_train:.2f}')
+print(f'MAE на тесте {MAE_test:.2f}', end='\n\n')
+
+model_t = DecisionTreeRegressor(random_state=44,
+                                max_depth=3,
+                                min_samples_leaf=1)
+model_t.fit(X_train, y_train)
+
+pred_train = model_t.predict(X_train)
+pred_test = model_t.predict(X_test)
+
+
+MSE_train = mean_squared_error(y_train, pred_train)
+RMSE_train = np.sqrt(MSE_train)
+R2_train = r2_score(y_train, pred_train)
+MAE_train = mean_absolute_error(y_train, pred_train)
+
+MSE_test = mean_squared_error(y_test, pred_test)
+RMSE_test = np.sqrt(MSE_test)
+R2_test = r2_score(y_test, pred_test)
+MAE_test = mean_absolute_error(y_test, pred_test)
+
+print(f'MSE на обучении {MSE_train:.2f}')
+print(f'MSE на тесте {MSE_test:.2f}', end='\n\n')
+
+print(f'RMSE на обучении {RMSE_train:.2f}')
+print(f'RMSE на тесте {RMSE_test:.2f}', end='\n\n')
+
+print(f'R2 на обучении {R2_train:.2f}')
+print(f'R2 на тесте {R2_test:.2f}', end='\n\n')
+
+print(f'MAE на обучении {MAE_train:.2f}')
+print(f'MAE на тесте {MAE_test:.2f}', end='\n\n')
+
+# опишем сетку, по которой будем искать
+param_grid = {
+    'max_depth': np.arange(1, 5), # также можно указать обычный массив, [1, 2, 3, 4]
+}
+
+gridsearch = GridSearchCV(model_t, param_grid, refit=True, scoring=make_scorer(mean_absolute_error))
+
+gridsearch.fit(X_train,y_train)
+print(gridsearch.best_params_)
+best_model = gridsearch.best_estimator_
+
+pred_train = best_model.predict(X_train)
+pred_test = best_model.predict(X_test)
+
+
+MSE_train = mean_squared_error(y_train, pred_train)
+RMSE_train = np.sqrt(MSE_train)
+R2_train = r2_score(y_train, pred_train)
+MAE_train = mean_absolute_error(y_train, pred_train)
+
+MSE_test = mean_squared_error(y_test, pred_test)
+RMSE_test = np.sqrt(MSE_test)
+R2_test = r2_score(y_test, pred_test)
+MAE_test = mean_absolute_error(y_test, pred_test)
+
+print(f'MSE на обучении {MSE_train:.2f}')
+print(f'MSE на тесте {MSE_test:.2f}', end='\n\n')
+
+print(f'RMSE на обучении {RMSE_train:.2f}')
+print(f'RMSE на тесте {RMSE_test:.2f}', end='\n\n')
+
+print(f'R2 на обучении {R2_train:.2f}')
+print(f'R2 на тесте {R2_test:.2f}', end='\n\n')
+
+print(f'MAE на обучении {MAE_train:.2f}')
+print(f'MAE на тесте {MAE_test:.2f}', end='\n\n')

@@ -1,0 +1,155 @@
+from statistics import median
+
+import pandas as pd
+import  matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
+
+from sklearn.preprocessing import OneHotEncoder, LabelEncoder, MinMaxScaler
+from sklearn.model_selection import train_test_split, GridSearchCV
+
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.metrics import mean_squared_error, make_scorer, accuracy_score
+from sklearn.metrics import r2_score, mean_absolute_error
+from sklearn.neighbors import KNeighborsRegressor
+df_train = pd.read_csv('game_of_thrones_train.csv', index_col='S.No')
+df_test = pd.read_csv('game_of_thrones_test.csv', index_col='S.No')
+#pd.set_option('display.max_columns', None)   # показывать все столбцы
+#pd.set_option('display.width', None)         # не ограничивать ширину вывода
+#Информация о выборке
+print(df_train.info())
+print(df_train.describe(include='object').T)
+print(df_train.describe(include='int64').T[['count', 'min', 'max']])
+print(df_train.describe(include='float64').T[['count', 'min', 'max']])
+
+
+m = 100
+df_train['popularity'] = np.log10(df_train['popularity']*m+1)
+df_test['popularity'] = np.log10(df_test['popularity']*m+1)
+'''
+plt.figure(figsize=(10,7))
+plt.hist(df_train['popularity'], bins=50)
+plt.title('Распределение признака popularity')
+plt.xlabel('Popularity')
+plt.ylabel('Количество объектов')
+plt.grid(alpha=0.3)
+plt.show()
+'''
+
+df_train['boolDeadRelations'] = df_train['numDeadRelations']>0
+df_test['boolDeadRelations'] = df_test['numDeadRelations']>0
+df_train.drop(columns=['numDeadRelations'], inplace=True)
+df_test.drop(columns=['numDeadRelations'], inplace=True)
+
+df_train['age_value'] =  [0 if np.isnan(x) else x for x in df_train['age']]
+df_train['age_no_data'] = [1 if np.isnan(x) else 0 for x in df_train['age']]
+df_test['age_value'] =  [0 if np.isnan(x) else x for x in df_test['age']]
+df_test['age_no_data'] = [1 if np.isnan(x) else 0 for x in df_test['age']]
+df_train.drop(columns=['age'], inplace=True)
+df_test.drop(columns=['age'], inplace=True)
+
+cultures_grouped = {
+    'Old Nations': ['valyrian', 'first men', 'andal', 'andals', 'rhoynar'],
+    'the North': ['northmen', 'northern mountain clans', 'crannogmen'],
+    'the Iron Islands': ['ironborn', 'ironborn', 'ironmen'],
+    'the Mountain and the Vale': ['valemen', 'vale', 'vale mountain clans',
+                              'sistermen'],
+    'the Isles and Rivers': ['riverlands', 'rivermen'],
+    'the Rock': ['westerman', 'westermen', 'westerlands'],
+    'the Stormlands': ['stormlander', 'stormlands'],
+    'the Reach': ['reach', 'reachmen', 'the reach'],
+    'Dorne': ['dornish', 'dornishmen', 'dorne'],
+    'Essos Nations': ['astapor', 'astapori', 'braavosi', 'braavos', 'tyroshi', 'lysene', 'lyseni',
+                      'myrish', 'pentoshi', 'qartheen', 'qarth', 'dothraki',
+                      'lhazarene', 'lhazareen','meereen', 'meereenese',
+                      'norvoshi', 'qohor', 'summer isles', 'summer islands',
+                      'summer islander', 'asshai', "asshai'i", 'norvos', 'ghiscari',
+                      'ghiscaricari'],
+    'Other Nations': ['ibbenese', 'westeros', 'free folk', 'wildling', 'wildlings', 'naathi', 'unknown']}
+
+cultures_inverted = {}
+for k in cultures_grouped.keys():
+    for v in cultures_grouped[k]:
+        cultures_inverted.update({v:k})
+
+df_train['culture_grouped'] = (
+    df_train['culture']
+    .fillna('unknown')      # заменяем NaN на 'unknown'
+    .str.lower()            # приводим к нижнему регистру
+    .map(cultures_inverted) # сопоставляем со словарём
+    .fillna('unknown')      # если нет совпадения в словаре, тоже unknown
+)
+df_test['culture_grouped'] = (
+    df_test['culture']
+    .fillna('unknown')      # заменяем NaN на 'unknown'
+    .str.lower()            # приводим к нижнему регистру
+    .map(cultures_inverted) # сопоставляем со словарём
+    .fillna('unknown')      # если нет совпадения в словаре, тоже unknown
+)
+df_train['culture_no_data'] = df_train['culture'].isna().astype(int)
+df_test['culture_no_data'] = df_test['culture'].isna().astype(int)
+df_train.drop(columns=['culture'], inplace=True)
+df_test.drop(columns=['culture'], inplace=True)
+
+label_encoding = LabelEncoder()
+df_train['culture_grouped'] = label_encoding.fit_transform(df_train['culture_grouped'])
+
+
+df_train['isAliveSpouse_val'] =  [0 if np.isnan(x) else 1 for x in df_train['isAliveSpouse']]
+df_train['isAliveSpouse_no_data'] = [1 if np.isnan(x) else 0 for x in df_train['isAliveSpouse']]
+df_test['isAliveSpouse_val'] =  [0 if np.isnan(x) else 1 for x in df_test['isAliveSpouse']]
+df_test['isAliveSpouse_no_data'] = [1 if np.isnan(x) else 0 for x in df_test['isAliveSpouse']]
+print(df_train.isna().sum(axis=0))
+print(df_train.columns)
+
+df_train.drop(columns=['mother', 'father', 'heir', 'spouse', 'dateOfBirth', 'isAliveMother', 'isAliveFather','isAliveHeir', 'isAliveSpouse', 'title', 'house', 'name'], inplace=True)
+
+#Информация о выборке
+print(df_train.info())
+#print(df_train.describe(include='object').T)
+print(df_train.describe(include='int64').T[['count', 'min', 'max']])
+print(df_train.describe(include='float64').T[['count', 'min', 'max']])
+
+
+X_train, X_test, y_train, y_test = train_test_split(df_train.drop(columns=['isAlive']).values, df_train['isAlive'].values, shuffle=True, test_size=0.2, random_state=44)
+
+#Обучение модели
+# Шаг 1. создание модели
+model = LogisticRegression()
+
+# Шаг 2. обучение модели
+model.fit(X_train, y_train)
+
+# Шаг 3. Предсказание на тестовых данных
+y_pred = model.predict(X_test)
+
+#Метрики
+pred_train = model.predict(X_train)
+pred_test = model.predict(X_test)
+
+
+MSE_train = mean_squared_error(y_train, pred_train)
+RMSE_train = np.sqrt(MSE_train)
+R2_train = r2_score(y_train, pred_train)
+MAE_train = mean_absolute_error(y_train, pred_train)
+
+MSE_test = mean_squared_error(y_test, pred_test)
+RMSE_test = np.sqrt(MSE_test)
+R2_test = r2_score(y_test, pred_test)
+MAE_test = mean_absolute_error(y_test, pred_test)
+
+print(f'MSE на обучении {MSE_train:.2f}')
+print(f'MSE на тесте {MSE_test:.2f}', end='\n\n')
+
+print(f'RMSE на обучении {RMSE_train:.2f}')
+print(f'RMSE на тесте {RMSE_test:.2f}', end='\n\n')
+
+print(f'R2 на обучении {R2_train:.2f}')
+print(f'R2 на тесте {R2_test:.2f}', end='\n\n')
+
+print(f'MAE на обучении {MAE_train:.2f}')
+print(f'MAE на тесте {MAE_test:.2f}', end='\n\n')
+
+accuracy = accuracy_score(y_test, y_pred)
+print("Accuracy : %.4f" % accuracy)

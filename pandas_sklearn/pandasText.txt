@@ -1,0 +1,44 @@
+import pandas as pd
+
+#Series
+a = [1,5,7]
+series = pd.Series(a)
+print(series)
+
+series = pd.Series(a, index=['x','y','z'])
+print(series.loc['x'])
+print(series.iloc[0])
+print(series)
+
+#DataFrame
+
+data = {
+    'cal': [123, 345, 56],
+    'dur': [34,2, 56]
+}
+
+df = pd.DataFrame(data)
+print(df)
+
+print(df['cal'])
+print(df.loc[1])
+
+#DataFrame from csv
+
+df = pd.read_csv('titanic.csv', index_col='PassengerId')
+print(df)
+
+print(df.head(10))
+print(df.sample(10))
+print(df.tail(10))
+print(df.loc[40])
+print(df["Name"])
+print(df.loc[10,"Name"])
+print(df.loc[(df.Sex =='male')])
+
+
+#статистика
+print(df.describe())
+
+
+

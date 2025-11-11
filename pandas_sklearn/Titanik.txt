@@ -1,0 +1,138 @@
+from statistics import median
+
+import pandas as pd
+import  matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
+from PIL.ImageOps import expand
+from sklearn.preprocessing import OneHotEncoder, LabelEncoder, MinMaxScaler
+from sklearn.model_selection import train_test_split
+df = pd.read_csv('titanic.csv', index_col='PassengerId')
+print(df)
+
+'''
+x = np.arange(10)
+print(x)
+y = np.random.randint(1,10, size=10)
+print(y)
+
+plt.figure(figsize=(10,7))
+plt.plot(x,y, color="#68904D", label="x от y")
+plt.title("График зависимости x от у")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend(fontsize=15)
+plt.grid()
+plt.show()
+'''
+#Просмотр какие из столбцов сколько содержат NA
+print(df.isna().sum(axis=0))
+#data = df.isna().sum()
+#plt.figure(figsize=(10,7))
+#plt.barh(data.index, data.values)
+#plt.show()
+
+#plt.figure(figsize=(10,7))
+#sns.heatmap(df.isna().transpose())
+#plt.show()
+
+na_percentage = round((df['Cabin'].isna().sum()/len(df['Cabin']))*100, 3)
+print(f'{na_percentage} % пропущенных данных у признакак Cabin')
+
+#сколько раз в столбце встречаются разные значения
+print(df['Embarked'].value_counts())
+#Самое часто встречающееся значение (оно же мода этого признака) — S:
+print(df['Embarked'].mode())
+
+#Среднее Медиана
+mean_Age = np.mean(df['Age'].dropna().values)
+median_Age = np.quantile(df["Age"].dropna().values, q=0.5)
+print(f"Среднее = {mean_Age}")
+print(f"Медиана = {median_Age}")
+
+'''
+plt.figure(figsize=(10,7))
+plt.hist(df['Age'])
+
+plt.axvline(x=mean_Age, color='r', linestyle='-', label='mean')
+plt.axvline(x=median_Age, color='b', linestyle='-.', label='median')
+plt.show()
+
+# Удаляем все NaN
+df.dropna(inplace=True)
+print(df.isna().sum())
+'''
+#Создание новых признаков
+df['Title'] = df.Name.str.extract(' ([A-Za-z]+)\.', expand=False)
+
+print(pd.crosstab(df['Title'], df['Sex']))
+df['Title'] = df['Title'].replace(['Lady', 'Countess','Capt', 'Col','Don', 'Dr', 'Major', 'Rev', 'Sir', 'Jonkheer', 'Dona'], 'Rare')
+df['Title'] = df['Title'].replace('Mlle', 'Miss')
+df['Title'] = df['Title'].replace('Ms', 'Miss')
+df['Title'] = df['Title'].replace('Mme', 'Mrs')
+
+print(df[['Title', 'Survived']].groupby(['Title'], as_index=False).mean())
+
+# Удалим ненужные признаки
+df.drop(columns=['Cabin', 'Name', 'Ticket'], inplace=True)
+df.dropna(inplace=True)
+
+'''
+plt.figure(figsize=(10,7))
+df['Survived'].hist(density=False, bins=20)
+plt.ylabel('count')
+plt.xlabel('Survived')
+
+plt.suptitle('Distribution of Survived')
+plt.show()
+'''
+
+unprocessed_cat_features = df.select_dtypes(include=[object])
+
+#One Hot Encoding
+encoder = OneHotEncoder(sparse_output=False)
+
+one_hot_encoded = encoder.fit_transform(df[['Title']])
+one_hot_df = pd.DataFrame(one_hot_encoded, columns=encoder.get_feature_names_out(['Title']),index=df.index)
+
+#Соединяем вектора
+df_encoded = pd.concat([df,one_hot_df], axis=1)
+
+df_encoded = df_encoded.drop(['Title'], axis=1)
+
+#Способ без sklearn
+'''
+# perform one-hot encoding on the 'color' column
+one_hot = pd.get_dummies(df['Title'])
+# concatenate the one-hot encoding with the original dataframe
+df_one_hot = pd.concat([df, one_hot], axis=1)
+# drop the original 'color' column
+df_one_hot = df_one_hot.drop('Title', axis=1)
+'''
+#Изменение буквенных на словарные
+label_encoding = LabelEncoder()
+
+df_encoded['Sex'] = label_encoding.fit_transform(df_encoded['Sex'])
+df_encoded['Embarked'] = label_encoding.fit_transform(df_encoded['Embarked'])
+print(df_encoded)
+
+
+#Подготовка данных для обучения модели
+
+X = df_encoded.drop(columns=['Survived']).values
+y = df_encoded['Survived'].values
+
+#train & test
+
+X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, shuffle=True)
+
+#Масштабирование признаков
+
+"""
+MinMaxScaler() во время .fit() для каждого признака  xi  считает минимум  xi,min  и максимум  xi,max  на обучающем датасете. Во время .transform() к каждому признаку применяется:
+"""
+scaler = MinMaxScaler()
+scaler.fit(X_train)
+
+X_train_scaled = scaler.transform(X_train)
+X_test_scaled = scaler.transform(X_test)

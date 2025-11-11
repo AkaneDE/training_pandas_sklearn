@@ -1,0 +1,19 @@
+# Игнорировать виртуальное окружение
+pandas_sklearn/venv/
+pandas_sklearn/.venv/
+
+# Игнорировать кэш и байткод
+pandas_sklearn/__pycache__/
+pandas_sklearn/**/*.py[cod]
+
+# Игнорировать данные
+pandas_sklearn/data/
+pandas_sklearn/**/*.csv
+pandas_sklearn/**/*.xlsx
+
+# Игнорировать настройки IDE
+pandas_sklearn/.vscode/
+pandas_sklearn/.idea/
+*.log
+*.tmp
+.DS_Store
