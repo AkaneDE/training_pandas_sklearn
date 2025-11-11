@@ -1,0 +1,1 @@
+Тренировки pandas и sklearn
